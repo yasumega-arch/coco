@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>coco_eval_v0.10</title>
+  <style>
+    html, body {
+      margin: 0;
+      overflow: hidden;
+      background: #dff5d8;
+      font-family: sans-serif;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 8px;
+      z-index: 10;
+      font-weight: bold;
+    }
+    #minimap {
+      position: fixed;
+      top: 45px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 2px solid #666;
+      z-index: 10;
+    }
+    #result {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      color: #fff;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      z-index: 30;
+      padding: 16px;
+      text-align: center;
+    }
+    .result-card {
+      background: rgba(255, 255, 255, 0.12);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 16px;
+      padding: 20px 28px;
+      max-width: 340px;
+      width: 90%;
+      margin-bottom: 20px;
+    }
+    .title-badge {
+      background: #ffb703;
+      color: #222;
+      font-weight: bold;
+      font-size: 1.25em;
+      padding: 10px 16px;
+      border-radius: 999px;
+      margin: 12px 0 18px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+    .breakdown {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 16px;
+      text-align: left;
+      font-size: 0.95em;
+      line-height: 1.8;
+      border-top: 1px solid rgba(255, 255, 255, 0.25);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
+    .breakdown li {
+      display: flex;
+      justify-content: space-between;
+    }
+    .total-score {
+      font-size: 1.4em;
+      font-weight: bold;
+      color: #ffd166;
+      margin: 8px 0 0;
+    }
+    #result button {
+      background: #4caf50;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 28px;
+      font-size: 1.05em;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #result button:hover {
+      background: #43a047;
+    }
+.overlay-screen {
+    position: fixed;
+    inset: 0;
+    background: rgba(223, 245, 216, 0.96);
+    display: flex;
+    color: #2d4224;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    z-index: 40;
+    padding: 16px;
+    text-align: center;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    }
+  .intro-card {
+     background: #fff;
+     border: 3px solid #6f8f5f;
+     border-radius: 14px;
+     padding: 12px 16px;
+     max-width: 360px;
+     width: 92%;
+     margin: auto 0 12px;
+     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+     text-align: left;
+     line-height: 1.45;
+   }
+   .story-box {
+      background: #fff8e7;
+      border-left: 4px solid #ffb703;
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 0.85em;
+    }
+    .guide-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 0.84em;
+    }
+    .guide-list li {
+      margin-bottom: 6px;
+    }
+    .btn-primary {
+      background: #ff9f1c;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 32px;
+      font-size: 1.1em;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #d97e00;
+      margin-bottom: 16px;
+      flex-shrink: 0;
+    }
+  .btn-primary:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #d97e00;
+  }
+  .btn-skip {
+    background: transparent;
+    color: #4a6b3b;
+    border: 2px solid #6f8f5f;
+    border-radius: 999px;
+    padding: 8px 20px;
+    font-size: 0.9em;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  </style>
+</head>
+<body>
+<!-- ① タイトル画面 -->
+<div id="title-screen" class="overlay-screen">
+  <div style="font-size: 2.4em; margin-bottom: 8px;">🐕 ⚽ 🍗 👴</div>
+  <div style="font-size: 0.95em; font-weight: bold; color: #5c7a4d;">ハーネス抜け出し大作戦！</div>
+  <h1 style="font-size: 2em; margin: 6px 0 24px;">ココ大脱走！</h1>
+  <button class="btn-primary" onclick="goIntro()">🐕 おさんぽ開始！</button>
+  <button id="skip-btn" class="btn-skip" style="display: none;" onclick="startGame()">⚡ すぐ遊ぶ（説明スキップ）</button>
+</div>
+
+<!-- ② 導入ストーリー ＆ ルール説明画面 -->
+<div id="intro-screen" class="overlay-screen" style="display: none;">
+  <div class="intro-card">
+    <div class="story-box">
+      まさじと平和にお散歩中……<br>
+      ⚽「！！」ボールを見つけたココが大興奮！<br>
+      ハーネスから<b>スルッ</b>と抜け出して脱走開始！！<br>
+      <b>まさじに回収される前に、ココを好き放題させよう！</b>
+    </div>
+    <ul class="guide-list">
+      <li>🍗 <b>ささみの匂いで誘導！</b><br>タップした場所にささみを置けるよ（※直接は動かせません）</li>
+      <li>⚽ <b>自由気ままなココに注意！</b><br>ボール(+100点)や黒柴(+500点)を見つけると勝手にダッシュ！</li>
+      <li>👴 <b>60秒間の大脱走！</b><br>逃げ切るか、まさじに回収されると終了です。</li>
+    </ul>
+  </div>
+  <button class="btn-primary" onclick="startGame()">🐾 脱走スタート！</button>
+</div>
+  <div id="hud">⏱ <span id="time">60</span>　🏆 <span id="score">0</span></div>
+  <div id="minimap"><canvas id="mini" width="120" height="120"></canvas></div>
+  <canvas id="game"></canvas>
+
+  <div id="result">
+    <h2 id="result-reason">ココは回収された！</h2>
+    <div class="result-card">
+      <div style="font-size: 0.85em; opacity: 0.85;">今回のココらしさ</div>
+      <div id="result-title" class="title-badge"></div>
+      <ul class="breakdown">
+        <li><span>⚽ ボール取得数</span><span id="stat-balls">0個 (0点)</span></li>
+        <li><span>🐕‍🦺 黒柴遭遇数</span><span id="stat-kuro">0回 (0点)</span></li>
+        <li><span>⏱ 逃げ切った時間</span><span id="stat-time">0秒</span></li>
+      </ul>
+      <div id="final" class="total-score">最終スコア : 0点</div>
+    </div>
+    <button onclick="location.reload()">もう一度遊ぶ</button>
+  </div>
+
+  <script>
+    const cv = document.getElementById('game');
+    const ctx = cv.getContext('2d');
+    const miniCv = document.getElementById('mini');
+    const miniCtx = miniCv.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const timeEl = document.getElementById('time');
+    const resultEl = document.getElementById('result');
+    const resultReasonEl = document.getElementById('result-reason');
+    const resultTitleEl = document.getElementById('result-title');
+    const statBallsEl = document.getElementById('stat-balls');
+    const statKuroEl = document.getElementById('stat-kuro');
+    const statTimeEl = document.getElementById('stat-time');
+    const finalEl = document.getElementById('final');
+
+    function rs() {
+      cv.width = innerWidth;
+      cv.height = innerHeight;
+    }
+    rs();
+    addEventListener('resize', rs);
+
+    // フィールドサイズ
+    const W = 500, H = 500;
+    // キャラクターの当たり判定半径（見た目とめり込み防止）
+    const R = 14;
+    // 全体スピード倍率（比率を維持したまま約25%ダウン）
+    const SPEED_SCALE = 0.75;
+    // 制限時間（秒）
+    const MAX_TIME = 60;
+
+    function rnd(a, b) {
+      return a + Math.random() * (b - a);
+    }
+
+    // 障害物の生成
+    const obs = [];
+    // 円（中心x, y、半径pad）と矩形oの正確な衝突判定
+    function circleRectHit(x, y, pad, o) {
+      const closestX = Math.max(o.x, Math.min(x, o.x + o.w));
+      const closestY = Math.max(o.y, Math.min(y, o.y + o.h));
+      const dx = x - closestX;
+      const dy = y - closestY;
+      return (dx * dx + dy * dy) < (pad * pad);
+    }
+
+    function rectHit(x, y, pad = 0) {
+      return obs.some(o => circleRectHit(x, y, pad, o));
+    }
+
+    for (let i = 0; i < 4; i++) {
+      let ok = false, o;
+      while (!ok) {
+        o = { x: rnd(80, 380), y: rnd(80, 380), w: 55, h: 55 };
+        const gap = 50;
+        ok = !obs.some(v => !(
+          o.x + o.w + gap < v.x ||
+          o.x > v.x + v.w + gap ||
+          o.y + o.h + gap < v.y ||
+          o.y > v.y + v.h + gap
+        ));
+      }
+      obs.push(o);
+    }
+
+    // 障害物に重ならない座標を取得（半径＋余裕分を確保）
+    function freePoint(pad = R + 6) {
+      while (true) {
+        let x = rnd(35, W - 35), y = rnd(35, H - 35);
+        if (!rectHit(x, y, pad)) return { x, y };
+      }
+    }
+
+    // キャラクター初期配置
+    let coco = freePoint();
+    coco.s = 1.2 * SPEED_SCALE;
+
+    let jiji = freePoint();
+    while (Math.hypot(coco.x - jiji.x, coco.y - jiji.y) < 150) {
+      jiji = freePoint();
+    }
+    jiji.s = 0.8 * SPEED_SCALE;
+
+    // 黒柴管理（ランダム出現・消滅タイマー付き）
+    let kuro = null;
+    let kuroRespawnTimer = 180; // 開始約3秒後に初登場
+
+    function spawnKuro() {
+      let p = freePoint(R + 10);
+      while (Math.hypot(p.x - coco.x, p.y - coco.y) < 130) {
+        p = freePoint(R + 10);
+      }
+      kuro = {
+        x: p.x,
+        y: p.y,
+        s: 0.7 * SPEED_SCALE,
+        dir: Math.random() * Math.PI * 2,
+        life: Math.floor(rnd(600, 960)) // 約10〜16秒間フィールドに滞在
+      };
+    }
+
+    let smell = { x: coco.x + 80, y: coco.y, r: 100 };
+
+    const balls = [];
+    while (balls.length < 3) {
+      let p = freePoint();
+      if (Math.hypot(p.x - coco.x, p.y - coco.y) > 180) balls.push(p);
+    }
+
+    // スコアおよびプレイ統計用変数
+    let score = 0;
+    let ballCount = 0;
+    let kuroCount = 0;
+    let timeLeft = MAX_TIME;
+    let end = false;
+let started = false;
+  const titleScreenEl = document.getElementById('title-screen');
+  const introScreenEl = document.getElementById('intro-screen');
+  const skipBtnEl = document.getElementById('skip-btn');
+
+  // 2回目以降のプレイならスキップボタンを表示
+  if (localStorage.getItem('coco_played')) {
+    skipBtnEl.style.display = 'inline-block';
+  }
+
+  function goIntro() {
+    titleScreenEl.style.display = 'none';
+    introScreenEl.style.display = 'flex';
+  }
+
+  function startGame() {
+    localStorage.setItem('coco_played', '1');
+    titleScreenEl.style.display = 'none';
+    introScreenEl.style.display = 'none';
+    started = true;
+  }
+    // カメラ座標の算出
+    function getCam() {
+      const camX = cv.width >= W
+        ? -(cv.width - W) / 2
+        : Math.max(0, Math.min(W - cv.width, coco.x - cv.width / 2));
+      const camY = cv.height >= H
+        ? -(cv.height - H) / 2
+        : Math.max(0, Math.min(H - cv.height, coco.y - cv.height / 2));
+      return { camX, camY };
+    }
+    // ワールド座標へささみを配置する共通処理
+    function setSmellAtWorld(worldX, worldY) {
+      if (!started || end) return;
+      if (worldX >= 0 && worldX <= W && worldY >= 0 && worldY <= H) {
+        smell.x = worldX;
+        smell.y = worldY;
+      }
+    }
+
+    // メイン画面タップでささみ配置
+    function placeMain(e) {
+      if (!started || end) return;
+      const r = cv.getBoundingClientRect();
+      const touch = e.touches && e.touches[0];
+      const clientX = touch ? touch.clientX : e.clientX;
+      const clientY = touch ? touch.clientY : e.clientY;
+
+      const { camX, camY } = getCam();
+      const worldX = camX + (clientX - r.left);
+      const worldY = camY + (clientY - r.top);
+      setSmellAtWorld(worldX, worldY);
+    }
+
+    // ミニマップタップでささみ配置
+    let lastMiniTouchTime = 0;
+
+    function placeMini(e) {
+      if (!started || end) return;
+      if (e.type === 'touchstart') {
+        lastMiniTouchTime = Date.now();
+        if (e.cancelable) e.preventDefault();
+      } else if (e.type === 'click' && Date.now() - lastMiniTouchTime < 500) {
+        return;
+      }
+      e.stopPropagation();
+
+      const r = miniCv.getBoundingClientRect();
+      const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      const clientX = touch ? touch.clientX : e.clientX;
+      const clientY = touch ? touch.clientY : e.clientY;
+
+      const normX = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      const normY = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
+
+      setSmellAtWorld(normX * W, normY * H);
+    }
+
+    cv.addEventListener('click', placeMain);
+    cv.addEventListener('touchstart', placeMain, { passive: true });
+
+    miniCv.addEventListener('click', placeMini);
+    miniCv.addEventListener('touchstart', placeMini, { passive: false });
+    
+    // 壁・障害物判定（キャラクターの半径を考慮）
+    function blocked(x, y, pad = R) {
+      if (x < pad + 4 || y < pad + 4 || x > W - pad - 4 || y > H - pad - 4) return true;
+      return rectHit(x, y, pad);
+    }
+
+    // 回避アルゴリズム付き移動（真横や少し後ろまで回り込める角度探索＋壁沿いスライド）
+    function move(u, tx, ty, speed = u.s) {
+      const a = Math.atan2(ty - u.y, tx - u.x);
+      const steps = [
+        0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75,
+        1.0, -1.0, 1.3, -1.3, 1.6, -1.6, 1.9, -1.9,
+        2.2, -2.2, 2.5, -2.5, 2.8, -2.8, Math.PI
+      ];
+
+      for (const d of steps) {
+        const nx = u.x + Math.cos(a + d) * speed;
+        const ny = u.y + Math.sin(a + d) * speed;
+        if (!blocked(nx, ny)) {
+          u.x = nx;
+          u.y = ny;
+          return true;
+        }
+      }
+
+      // 境界に張り付いて進めないときの離脱用ステップ
+      for (const d of steps) {
+        const nx = u.x + Math.cos(a + d) * (speed * 2);
+        const ny = u.y + Math.sin(a + d) * (speed * 2);
+        if (!blocked(nx, ny)) {
+          u.x = nx;
+          u.y = ny;
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+
+    // タイマーと黒柴のランダム方向転換
+    setInterval(() => {
+      if (!started || end) return;
+      timeLeft--;
+      timeEl.textContent = timeLeft;
+      if (timeLeft <= 0) gameover('timeup');
+    }, 1000);
+
+    setInterval(() => {
+      if (kuro) kuro.dir = Math.random() * Math.PI * 2;
+    }, 2000);
+
+    // プレイ内容に応じた称号の抽選
+    function pickTitle(isTimeUp) {
+      const candidates = [];
+
+      // 1. スコア帯別称号
+      if (score === 0) {
+        candidates.push('マイペースおさんぽ賞', '風の吹くまま気まま賞');
+      } else if (score <= 499) {
+        candidates.push('ちょっと寄り道賞', 'ごきげん尻尾ふりふり賞');
+      } else if (score <= 1499) {
+        candidates.push('今日もボール日和賞', 'わくわく大冒険賞');
+      } else {
+        candidates.push('絶好調ハッスル犬賞', 'おさんぽマスター賞');
+      }
+
+      // 2. 行動パターン別称号
+      if (ballCount >= 1 && kuroCount === 0) {
+        candidates.push('無限ボール追跡犬賞');
+      }
+      if (kuroCount >= 1) {
+        candidates.push('今日こそお友達になりたい賞');
+      }
+      if (isTimeUp) {
+        candidates.push('スーパー脱走犬賞');
+      }
+
+      // 該当した候補からランダムで1つ選択
+      const idx = Math.floor(Math.random() * candidates.length);
+      return candidates[idx];
+    }
+
+    // ゲーム終了とリザルト表示
+    function gameover(reason) {
+      if (end) return;
+      end = true;
+
+      const isTimeUp = (reason === 'timeup');
+      const survivedSec = MAX_TIME - Math.max(0, timeLeft);
+      const chosenTitle = pickTitle(isTimeUp);
+
+      resultReasonEl.textContent = isTimeUp
+        ? '時間いっぱい満喫して、ココは回収された！'
+        : 'まさじに追いつかれて、ココは回収された！';
+
+      resultTitleEl.textContent = `🏅 ${chosenTitle}`;
+      statBallsEl.textContent = `${ballCount}個 (${ballCount * 100}点)`;
+      statKuroEl.textContent = `${kuroCount}回 (${kuroCount * 500}点)`;
+      statTimeEl.textContent = `${survivedSec}秒`;
+      finalEl.textContent = `最終スコア : ${score}点`;
+
+      resultEl.style.display = 'flex';
+    }
+
+    function spawnBall() {
+      while (true) {
+        let p = freePoint();
+        if (Math.hypot(p.x - coco.x, p.y - coco.y) > 120) return p;
+      }
+    }
+
+    // メイン更新処理
+    function update() {
+      if (!started || end) return;
+
+      // 黒柴のスポーン・滞在タイマー管理
+      if (!kuro) {
+        kuroRespawnTimer--;
+        if (kuroRespawnTimer <= 0) {
+          spawnKuro();
+        }
+      } else {
+        kuro.life--;
+        if (kuro.life <= 0) {
+          kuro = null;
+          kuroRespawnTimer = Math.floor(rnd(360, 720));
+        }
+      }
+
+      // ココの行動優先度: 1.ボール > 2.黒柴 > 3.ささみの匂い
+      let target = smell;
+
+      let nearBall = null;
+      let minBallDist = 180;
+      for (const b of balls) {
+       const d = Math.hypot(b.x - coco.x, b.y - coco.y);
+        if (d < minBallDist) {
+          minBallDist = d;
+          nearBall = b;
+        }
+      }
+      if (nearBall) {
+        target = nearBall;
+      } else if (kuro && Math.hypot(kuro.x - coco.x, kuro.y - coco.y) < 160) {
+        target = kuro;
+      }
+
+      move(coco, target.x, target.y);
+      move(jiji, coco.x, coco.y);
+
+      // 黒柴の移動と接触判定
+      if (kuro) {
+        if (Math.hypot(coco.x - kuro.x, coco.y - kuro.y) < 90) {
+          let awayX = kuro.x + (kuro.x - coco.x);
+          let awayY = kuro.y + (kuro.y - coco.y);
+          move(kuro, awayX, awayY, 0.9 * SPEED_SCALE);
+        } else {
+          let nx = kuro.x + Math.cos(kuro.dir) * kuro.s;
+          let ny = kuro.y + Math.sin(kuro.dir) * kuro.s;
+          if (!blocked(nx, ny)) {
+            kuro.x = nx;
+            kuro.y = ny;
+          } else {
+            kuro.dir = Math.random() * Math.PI * 2;
+          }
+        }
+
+        // 黒柴との接触判定（ハイスコア +500）
+        if (Math.hypot(coco.x - kuro.x, coco.y - kuro.y) < 26) {
+          score += 500;
+          kuroCount++;
+          scoreEl.textContent = score;
+          kuro = null;
+          kuroRespawnTimer = Math.floor(rnd(480, 900));
+        }
+      }
+
+      // ボールの取得判定
+      balls.forEach(b => {
+        if (Math.hypot(coco.x - b.x, coco.y - b.y) < 25) {
+          score += 100;
+          ballCount++;
+          scoreEl.textContent = score;
+          let p = spawnBall();
+          b.x = p.x;
+          b.y = p.y;
+        }
+      });
+
+      // まさじとの接触判定
+      if (Math.hypot(coco.x - jiji.x, coco.y - jiji.y) < 25) {
+        gameover('caught');
+      }
+    }
+
+    // メイン描画処理
+    function draw() {
+      const { camX, camY } = getCam();
+
+      // 背景クリア
+      ctx.fillStyle = '#cbe8ba';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+
+      // 500x500のプレイエリア描画と区切り線
+      ctx.fillStyle = '#dff5d8';
+      ctx.fillRect(-camX, -camY, W, H);
+      ctx.strokeStyle = '#4a6b3b';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(-camX, -camY, W, H);
+
+      // 障害物
+      obs.forEach(o => {
+        ctx.fillStyle = '#6f8f5f';
+        ctx.fillRect(o.x - camX, o.y - camY, o.w, o.h);
+      });
+
+      // ささみの匂い範囲
+      ctx.beginPath();
+      ctx.arc(smell.x - camX, smell.y - camY, smell.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 180, 0, 0.15)';
+      ctx.fill();
+
+// 絵文字の透過を防ぐため不透明カラーを再設定
+      ctx.fillStyle = '#000000';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.font = '28px sans-serif';
+      ctx.fillText('🍗', smell.x - camX, smell.y - camY);
+      balls.forEach(b => ctx.fillText('⚽', b.x - camX, b.y - camY));
+
+      // 黒柴（Canvasで黒色の犬を描画＋進行方向で左右反転）
+      if (kuro) {
+        const kx = kuro.x - camX;
+        const ky = kuro.y - camY;
+        const dirSign = Math.cos(kuro.dir) >= 0 ? 1 : -1;
+
+        ctx.save();
+        ctx.translate(kx, ky);
+        ctx.scale(dirSign, 1);
+        ctx.fillStyle = '#1a1a1a';
+
+        // 胴体
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 13, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 頭
+        ctx.beginPath();
+        ctx.arc(11, -5, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 耳
+        ctx.beginPath();
+        ctx.moveTo(8, -10);
+        ctx.lineTo(11, -17);
+        ctx.lineTo(14, -9);
+        ctx.closePath();
+        ctx.fill();
+
+        // 尻尾
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-13, -2, 4.5, 0.2 * Math.PI, 1.6 * Math.PI);
+        ctx.stroke();
+
+        // 足（4本）
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-8, 7); ctx.lineTo(-9, 15);
+        ctx.moveTo(-3, 8); ctx.lineTo(-2, 15);
+        ctx.moveTo(5, 8);  ctx.lineTo(4, 15);
+        ctx.moveTo(9, 7);  ctx.lineTo(10, 15);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // ココ（ささみの方向に合わせて左右反転＋足元の影）
+      {
+        const cx = coco.x - camX;
+        const cy = coco.y - camY;
+        const dirSign = (smell.x - coco.x) >= 0 ? 1 : -1;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 16, 15, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(cx, cy);
+        ctx.scale(dirSign, 1);
+        ctx.font = '38px sans-serif';
+        ctx.fillText('🐕', 0, 0);
+        ctx.restore();
+      }
+
+      // まさじっじ（ココの方向へ向けて左右反転＋足元の影）
+      {
+        const jx = jiji.x - camX;
+        const jy = jiji.y - camY;
+        const dirSign = (coco.x - jiji.x) >= 0 ? 1 : -1;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(jx, jy + 16, 15, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(jx, jy);
+        ctx.scale(dirSign, 1);
+        ctx.font = '38px sans-serif';
+        ctx.fillText('👴', 0, 0);
+        ctx.restore();
+      }
+
+      drawMinimap();
+    }
+
+    // ミニマップ描画処理
+    function drawMinimap() {
+      const scale = miniCv.width / W; // 120 / 500 = 0.24
+      miniCtx.clearRect(0, 0, miniCv.width, miniCv.height);
+
+      // 障害物
+      miniCtx.fillStyle = '#6f8f5f';
+      obs.forEach(o => {
+        miniCtx.fillRect(o.x * scale, o.y * scale, o.w * scale, o.h * scale);
+      });
+
+      // ボール（黄色）
+      miniCtx.fillStyle = '#f5a623';
+      balls.forEach(b => {
+        miniCtx.beginPath();
+        miniCtx.arc(b.x * scale, b.y * scale, 3, 0, Math.PI * 2);
+        miniCtx.fill(); 
+      });
+
+      // 黒柴（黒・出現中のみ表示）
+      if (kuro) {
+        miniCtx.fillStyle = '#222';
+        miniCtx.beginPath();
+        miniCtx.arc(kuro.x * scale, kuro.y * scale, 4, 0, Math.PI * 2);
+        miniCtx.fill();
+      }
+      // まさじ（青）
+      miniCtx.fillStyle = '#007aff';
+      miniCtx.beginPath();
+      miniCtx.arc(jiji.x * scale, jiji.y * scale, 4, 0, Math.PI * 2);
+      miniCtx.fill();
+
+      // ココ（赤）
+      miniCtx.fillStyle = '#ff3b30';
+      miniCtx.beginPath();
+      miniCtx.arc(coco.x * scale, coco.y * scale, 4.5, 0, Math.PI * 2);
+      miniCtx.fill();
+      
+      // ささみ（オレンジ）
+      miniCtx.fillStyle = '#ff9f1c';
+      miniCtx.beginPath();
+      miniCtx.arc(smell.x * scale, smell.y * scale, 3.5, 0, Math.PI * 2);
+      miniCtx.fill();
+      
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
